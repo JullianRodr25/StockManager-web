@@ -8,6 +8,7 @@ import { formatoMoneda } from '@/components/DetalleFacturaDialog';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
+import { formatoCantidad } from '@/utils/cantidades';
 
 const MAX_RESULTADOS_BUSQUEDA = 8;
 const MAX_RESULTADOS_SIN_FILTRO = 20;
@@ -286,7 +287,7 @@ export function BuscadorProductos({
                 >
                   <span className="text-navy">{producto.nombre}</span>
                   <span className="whitespace-nowrap text-text-muted">
-                    {formatoMoneda.format(producto.precio)} · {producto.stockActual > 0 ? `${producto.stockActual} disp.` : 'sin stock'}
+                    {formatoMoneda.format(producto.precio)} · {producto.stockActual > 0 ? `${formatoCantidad(producto.stockActual)} disp.` : 'sin stock'}
                   </span>
                 </button>
               ))

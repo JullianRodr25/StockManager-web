@@ -40,6 +40,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { formatoCantidad } from '@/utils/cantidades';
 
 const TAMANO_PAGINA = 20;
 
@@ -379,7 +380,7 @@ export function Pedidos() {
                     {pedidoSeleccionado.detalles.map((linea) => (
                       <TableRow key={linea.id}>
                         <TableCell className="text-navy">{linea.productoNombre}</TableCell>
-                        <TableCell className="text-navy">{linea.cantidad}</TableCell>
+                        <TableCell className="text-navy">{formatoCantidad(linea.cantidad)}</TableCell>
                         <TableCell className="text-right font-medium text-navy">
                           {formatoMoneda.format(linea.subtotal)}
                         </TableCell>

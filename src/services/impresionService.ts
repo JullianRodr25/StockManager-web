@@ -10,6 +10,7 @@ import type { FacturaDocumento } from '@/types/facturaDocumento';
 import type { VentaResponse } from '@/types/ventas';
 import { parseInstante } from '../utils/fechas';
 import type { TurnoCaja } from '@/types/caja';
+import { formatoCantidad } from '@/utils/cantidades';
 
 const ESC = '\x1B';
 const GS = '\x1D';
@@ -106,7 +107,7 @@ const NEGRITA = ESC + '!' + '\x08';
 const GRANDE = ESC + '!' + '\x18'; // negrita + doble alto (el ancho en columnas no cambia)
 
 // Anchos de las columnas de la tabla de productos (suman ANCHO_TICKET con las 5 barras).
-const COL_CANT = 5;
+const COL_CANT = 7; // cabe "12,333" (cantidades con hasta 3 decimales)
 const COL_VALOR = 10;
 const COL_TOTAL = 10;
 const COL_DESC = ANCHO_TICKET - 5 - COL_CANT - COL_VALOR - COL_TOTAL;
@@ -227,7 +228,7 @@ function construirTiquete(venta: VentaResponse, doc: FacturaDocumento): string[]
       const primera = i === 0;
       texto(
         '|' + parte.padEnd(COL_DESC) + '|' +
-          (primera ? derechaEn(numero(linea.cantidad), COL_CANT - 1) + ' ' : ' '.repeat(COL_CANT)) + '|' +
+          (primera ? derechaEn(formatoCantidad(linea.cantidad), COL_CANT - 1) + ' ' : ' '.repeat(COL_CANT)) + '|' +
           (primera ? derechaEn(numero(linea.precioUnitario), COL_VALOR - 1) + ' ' : ' '.repeat(COL_VALOR)) + '|' +
           (primera ? derechaEn(numero(linea.total), COL_TOTAL - 1) + ' ' : ' '.repeat(COL_TOTAL)) + '|\n'
       );

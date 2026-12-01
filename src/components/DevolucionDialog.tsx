@@ -18,6 +18,14 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
+import {
+  esCantidadValida,
+  formatoCantidad,
+  limpiarTextoCantidad,
+  parseCantidad,
+  redondearCantidad,
+  subtotalLinea,
+} from '@/utils/cantidades';
 
 const METODOS: MetodoPago[] = ['Efectivo', 'Transferencia', 'Tarjeta'];
 const PRODUCTOS_INICIALES = 40;
@@ -25,6 +33,8 @@ const PRODUCTOS_INICIALES = 40;
 interface LineaCambio {
   producto: Producto;
   cantidad: number;
+  // Lo que se ve en la caja mientras se teclea ("2." aún no es 2); cantidad es el valor ya válido.
+  texto: string;
 }
 
 interface DevolucionDialogProps {
@@ -122,7 +132,7 @@ export function DevolucionDialog({ venta, onCerrar, onRegistrada }: DevolucionDi
     for (const devolucion of anteriores) {
       for (const linea of devolucion.detalles) {
         if (linea.sentido === 'Devuelto' && linea.detalleVentaId !== null) {
-          mapa.set(linea.detalleVentaId, (mapa.get(linea.detalleVentaId) ?? 0) + linea.cantidad);
+          mapa.set(linea.detalleVentaId, redondearCantidad((mapa.get(linea.detalleVentaId) ?? 0) + linea.cantidad));
         }
       }
     }
@@ -132,18 +142,19 @@ export function DevolucionDialog({ venta, onCerrar, onRegistrada }: DevolucionDi
   const lineasDevueltas = useMemo(() => {
     if (!detalle) return [];
     return detalle.detalles
-      .map((d) => ({ detalle: d, cantidad: Number.parseInt(cantidades[d.id] ?? '', 10) || 0 }))
+      .map((d) => ({ detalle: d, cantidad: parseCantidad(cantidades[d.id] ?? '') || 0 }))
       .filter((x) => x.cantidad > 0);
   }, [detalle, cantidades]);
 
-  const totalDevuelto = lineasDevueltas.reduce((suma, x) => suma + x.cantidad * x.detalle.precioUnitario, 0);
-  const totalCambio = lineasCambio.reduce((suma, x) => suma + x.cantidad * x.producto.precio, 0);
+  const totalDevuelto = lineasDevueltas.reduce((suma, x) => suma + subtotalLinea(x.detalle.precioUnitario, x.cantidad), 0);
+  const totalCambio = lineasCambio.reduce((suma, x) => suma + subtotalLinea(x.producto.precio, x.cantidad), 0);
   const diferencia = totalCambio - totalDevuelto;
   const hayMovimientoDeDinero = lineasDevueltas.length > 0 && diferencia !== 0;
 
   function cambiarCantidad(detalleId: number, texto: string, maximo: number) {
-    const limpio = texto.replace(/\D/g, '');
-    const valor = limpio === '' ? '' : String(Math.min(Number(limpio), maximo));
+    const limpio = limpiarTextoCantidad(texto);
+    const numero = parseCantidad(limpio);
+    const valor = Number.isFinite(numero) && numero > maximo ? String(maximo) : limpio;
     setCantidades((previo) => ({ ...previo, [detalleId]: valor }));
   }
 
@@ -152,23 +163,33 @@ export function DevolucionDialog({ venta, onCerrar, onRegistrada }: DevolucionDi
       const existente = previo.find((l) => l.producto.id === producto.id);
       if (existente) {
         return previo.map((l) =>
-          l.producto.id === producto.id ? { ...l, cantidad: Math.min(l.cantidad + 1, producto.stockActual) } : l
+          l.producto.id === producto.id ? { ...l, cantidad: redondearCantidad(Math.min(l.cantidad + 1, producto.stockActual)), texto: String(redondearCantidad(Math.min(l.cantidad + 1, producto.stockActual))) } : l
         );
       }
-      return [...previo, { producto, cantidad: 1 }];
+      return [...previo, { producto, cantidad: 1, texto: '1' }];
     });
   }
 
   function cambiarCantidadCambio(productoId: number, texto: string) {
-    const limpio = texto.replace(/\D/g, '');
+    const limpio = limpiarTextoCantidad(texto);
+    const numero = parseCantidad(limpio);
     setLineasCambio((previo) =>
-      previo.map((l) =>
-        l.producto.id === productoId
-          ? { ...l, cantidad: Math.min(Math.max(Number(limpio) || 1, 1), l.producto.stockActual) }
-          : l
-      )
+      previo.map((l) => {
+        if (l.producto.id !== productoId) return l;
+        if (!esCantidadValida(numero)) return { ...l, texto: limpio };
+        const acotada = Math.min(numero, l.producto.stockActual);
+        return { ...l, cantidad: acotada, texto: acotada === numero ? limpio : String(acotada) };
+      })
     );
   }
+
+  // Al salir de la caja se normaliza lo escrito al último valor válido ("" o "0" → la cantidad previa).
+  function normalizarCantidadCambio(productoId: number) {
+    setLineasCambio((previo) =>
+      previo.map((l) => (l.producto.id === productoId ? { ...l, texto: String(l.cantidad) } : l))
+    );
+  }
+
 
   const motivoValido = motivo.trim() !== '';
   const puedeEnviar =
@@ -249,7 +270,7 @@ export function DevolucionDialog({ venta, onCerrar, onRegistrada }: DevolucionDi
                   onClick={() => {
                     const todas: Record<number, string> = {};
                     for (const d of detalle.detalles) {
-                      const disponible = d.cantidad - (yaDevuelto.get(d.id) ?? 0);
+                      const disponible = redondearCantidad(d.cantidad - (yaDevuelto.get(d.id) ?? 0));
                       if (disponible > 0) todas[d.id] = String(disponible);
                     }
                     setCantidades(todas);
@@ -260,16 +281,16 @@ export function DevolucionDialog({ venta, onCerrar, onRegistrada }: DevolucionDi
               </div>
               <ul className="divide-y divide-border rounded-md border border-border">
                 {detalle.detalles.map((d) => {
-                  const disponible = d.cantidad - (yaDevuelto.get(d.id) ?? 0);
-                  const cantidadActual = Number.parseInt(cantidades[d.id] ?? '', 10) || 0;
+                  const disponible = redondearCantidad(d.cantidad - (yaDevuelto.get(d.id) ?? 0));
+                  const cantidadActual = parseCantidad(cantidades[d.id] ?? '') || 0;
                   return (
                     <li key={d.id} className="grid gap-2 px-3 py-2 text-sm">
                       <div className="flex items-center justify-between gap-3">
                         <div className="min-w-0">
                           <p className="truncate font-medium text-navy">{d.productoNombre}</p>
                           <p className="text-xs text-text-muted">
-                            Vendido {d.cantidad} × {formatoMoneda.format(d.precioUnitario)}
-                            {d.cantidad - disponible > 0 && ` · ya devuelto ${d.cantidad - disponible}`}
+                            Vendido {formatoCantidad(d.cantidad)} × {formatoMoneda.format(d.precioUnitario)}
+                            {d.cantidad - disponible > 0 && ` · ya devuelto ${formatoCantidad(redondearCantidad(d.cantidad - disponible))}`}
                           </p>
                         </div>
                         <div className="flex shrink-0 items-center gap-2">
@@ -286,7 +307,7 @@ export function DevolucionDialog({ venta, onCerrar, onRegistrada }: DevolucionDi
                           </Button>
                           <Input
                             type="text"
-                            inputMode="numeric"
+                            inputMode="decimal"
                             className="h-9 w-20 text-center"
                             aria-label={`Cantidad a devolver de ${d.productoNombre}`}
                             placeholder={disponible > 0 ? `0 – ${disponible}` : '—'}
@@ -334,18 +355,19 @@ export function DevolucionDialog({ venta, onCerrar, onRegistrada }: DevolucionDi
                       <div className="min-w-0">
                         <p className="truncate font-medium text-navy">{l.producto.nombre}</p>
                         <p className="text-xs text-text-muted">
-                          {formatoMoneda.format(l.producto.precio)} c/u · {formatoMoneda.format(l.producto.precio * l.cantidad)}
+                          {formatoMoneda.format(l.producto.precio)} c/u · {formatoMoneda.format(subtotalLinea(l.producto.precio, l.cantidad))}
                         </p>
                       </div>
                       <div className="flex items-center gap-1">
                         <Input
                           type="text"
-                          inputMode="numeric"
+                          inputMode="decimal"
                           className="w-16 text-center"
                           aria-label={`Cantidad de ${l.producto.nombre}`}
-                          value={String(l.cantidad)}
+                          value={l.texto}
                           disabled={enviando}
                           onChange={(e) => cambiarCantidadCambio(l.producto.id, e.target.value)}
+                          onBlur={() => normalizarCantidadCambio(l.producto.id)}
                         />
                         <Button
                           type="button"

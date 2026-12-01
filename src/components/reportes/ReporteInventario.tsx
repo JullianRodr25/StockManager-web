@@ -7,6 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { descargarCsv } from '@/utils/csv';
 import { hoyColombia } from '@/utils/fechas';
 import { BotonExportar, CuerpoReporte, Kpi, TituloSeccion } from './comun';
+import { formatoCantidad } from '@/utils/cantidades';
 
 export function ReporteInventario() {
   const { token } = useAuth();
@@ -49,7 +50,7 @@ export function ReporteInventario() {
                   <TableRow key={c.categoria}>
                     <TableCell className="font-medium">{c.categoria}</TableCell>
                     <TableCell className="text-right tabular-nums">{c.productos}</TableCell>
-                    <TableCell className="text-right tabular-nums">{c.unidades}</TableCell>
+                    <TableCell className="text-right tabular-nums">{formatoCantidad(c.unidades)}</TableCell>
                     <TableCell className="text-right tabular-nums">{formatoMoneda.format(c.valorCosto)}</TableCell>
                     <TableCell className="text-right tabular-nums">{formatoMoneda.format(c.valorVenta)}</TableCell>
                   </TableRow>
@@ -83,10 +84,10 @@ export function ReporteInventario() {
                       <TableCell className="font-medium">{p.nombre}</TableCell>
                       <TableCell className="text-text-muted">{p.categoria}</TableCell>
                       <TableCell className={`text-right tabular-nums ${p.stockActual <= 0 ? 'text-error-text' : ''}`}>
-                        {p.stockActual}
+                        {formatoCantidad(p.stockActual)}
                       </TableCell>
                       <TableCell className="text-right tabular-nums">{p.stockMinimo}</TableCell>
-                      <TableCell className="text-right font-medium tabular-nums">{p.faltante}</TableCell>
+                      <TableCell className="text-right font-medium tabular-nums">{formatoCantidad(p.faltante)}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

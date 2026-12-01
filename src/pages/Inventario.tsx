@@ -68,6 +68,7 @@ import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
 import { formatoMoneda } from '@/components/DetalleFacturaDialog';
+import { formatoCantidad, parseCantidad, redondearCantidad } from '@/utils/cantidades';
 
 const TAMANO_PAGINA = 50;
 
@@ -354,10 +355,10 @@ export function Inventario() {
       : productos.find((p) => p.id === productoStockModalId) ??
         (productoEncontradoPorCodigo?.id === productoStockModalId ? productoEncontradoPorCodigo : null);
 
-  const nuevoStockNumero = Number(nuevoStockInput);
-  const nuevoStockValido =
-    nuevoStockInput.trim() !== '' && Number.isInteger(nuevoStockNumero) && nuevoStockNumero >= 0;
-  const deltaStockModal = productoStockModal && nuevoStockValido ? nuevoStockNumero - productoStockModal.stockActual : 0;
+  const nuevoStockNumero = parseCantidad(nuevoStockInput);
+  const nuevoStockValido = Number.isFinite(nuevoStockNumero) && nuevoStockNumero >= 0;
+  const deltaStockModal =
+    productoStockModal && nuevoStockValido ? redondearCantidad(nuevoStockNumero - productoStockModal.stockActual) : 0;
   // Sin permiso de edición solo se puede subir el stock; el backend lo vuelve a exigir.
   const restaNoPermitida = !puedeEditar && nuevoStockValido && deltaStockModal < 0;
 
@@ -391,7 +392,7 @@ export function Inventario() {
         setProductoEncontradoPorCodigo((previo) => (previo ? { ...previo, stockActual: actualizado.stockActual } : previo));
       }
       toast.success(
-        `Stock de "${producto.nombre}" ${delta > 0 ? 'aumentado' : 'reducido'} a ${actualizado.stockActual}`
+        `Stock de "${producto.nombre}" ${delta > 0 ? 'aumentado' : 'reducido'} a ${formatoCantidad(actualizado.stockActual)}`
       );
       setProductoStockModalId(null);
       setNuevoStockInput('');
@@ -775,7 +776,7 @@ export function Inventario() {
         >
           <span className="inline-flex flex-col items-start gap-1">
             <span className="inline-flex items-center gap-2">
-              <span className="tabular-nums">{producto.stockActual}</span>
+              <span className="tabular-nums">{formatoCantidad(producto.stockActual)}</span>
               {/* Etiqueta con texto (no solo un punto de color): dice qué pasa y qué hay que
                   hacer. "Agotado" = no se puede vender; "Stock bajo" = igual o por debajo del
                   mínimo configurado, todavía se vende pero hay que reponer. Mismo criterio que
@@ -793,7 +794,7 @@ export function Inventario() {
             </span>
             {(sinStock || stockBajo) && (
               <span className="text-xs font-normal text-text-muted">
-                Reponer al menos {Math.max(producto.stockMinimo - producto.stockActual, 1)} u. para llegar al mínimo
+                Reponer al menos {formatoCantidad(Math.max(redondearCantidad(producto.stockMinimo - producto.stockActual), 1))} u. para llegar al mínimo
               </span>
             )}
           </span>
@@ -1416,7 +1417,7 @@ export function Inventario() {
                 <div className="grid grid-cols-2 gap-3 text-sm">
                   <div className="rounded-md border border-border p-3">
                     <p className="text-text-muted">Stock actual</p>
-                    <p className="text-lg font-semibold text-navy">{productoStockModal.stockActual}</p>
+                    <p className="text-lg font-semibold text-navy">{formatoCantidad(productoStockModal.stockActual)}</p>
                   </div>
                   <div className="rounded-md border border-border p-3">
                     <p className="text-text-muted">Cambio</p>
@@ -1437,16 +1438,16 @@ export function Inventario() {
                     id="nuevoStock"
                     autoFocus
                     type="number"
-                    inputMode="numeric"
+                    inputMode="decimal"
                     min={0}
-                    step={1}
+                    step="any"
                     value={nuevoStockInput}
                     onChange={(e) => setNuevoStockInput(e.target.value)}
                     onFocus={(e) => e.currentTarget.select()}
                     disabled={guardandoAjusteStock}
                   />
                   {nuevoStockInput.trim() !== '' && !nuevoStockValido && (
-                    <p className="text-xs text-error-text">Escribe un número entero de 0 en adelante.</p>
+                    <p className="text-xs text-error-text">Escribe un número de 0 en adelante (máximo 3 decimales).</p>
                   )}
                   {restaNoPermitida && (
                     <p className="text-xs text-error-text">

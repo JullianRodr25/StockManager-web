@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { parseInstante } from '@/utils/fechas';
+import { formatoCantidad } from '@/utils/cantidades';
 
 export const formatoMoneda = new Intl.NumberFormat('es-CO', {
   style: 'currency',
@@ -273,7 +274,7 @@ export function DetalleFacturaDialog({ venta, open, onOpenChange }: DetalleFactu
                         {documento.lineas.map((linea, indice) => (
                           <TableRow key={`${linea.producto}-${indice}`}>
                             <TableCell className="text-navy">{linea.producto}</TableCell>
-                            <TableCell className="text-navy">{linea.cantidad}</TableCell>
+                            <TableCell className="text-navy">{formatoCantidad(linea.cantidad)}</TableCell>
                             <TableCell className="text-navy">{formatoMoneda.format(linea.precioUnitario)}</TableCell>
                             <TableCell className="text-navy">{linea.tarifaIva}%</TableCell>
                             <TableCell className="text-right font-medium text-navy">
@@ -346,7 +347,7 @@ export function DetalleFacturaDialog({ venta, open, onOpenChange }: DetalleFactu
                           {d.detalles.map((l) => (
                             <div key={l.id} className="flex justify-between gap-3">
                               <span className="text-navy">
-                                {l.sentido === 'Devuelto' ? 'Devuelve' : 'Se lleva'} {l.cantidad} × {l.nombreProducto}
+                                {l.sentido === 'Devuelto' ? 'Devuelve' : 'Se lleva'} {formatoCantidad(l.cantidad)} × {l.nombreProducto}
                               </span>
                               <span className="text-navy">
                                 {l.sentido === 'Devuelto' ? '− ' : '+ '}

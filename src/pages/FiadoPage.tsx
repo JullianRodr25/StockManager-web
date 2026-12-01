@@ -39,6 +39,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { esCantidadValida, parseCantidad } from '@/utils/cantidades';
 
 const TAMANO_PAGINA_PRODUCTOS = 500;
 const TAMANO_PAGINA_CUENTAS_ABIERTAS = 200;
@@ -311,9 +312,9 @@ export function FiadoPage() {
     const valorEditado = edicionesCantidad[linea.id];
     if (valorEditado === undefined) return;
 
-    const cantidad = Number(valorEditado);
-    if (!Number.isInteger(cantidad) || cantidad < 1) {
-      toast.error('Ingresa una cantidad válida (entero mayor a 0).');
+    const cantidad = parseCantidad(valorEditado);
+    if (!esCantidadValida(cantidad)) {
+      toast.error('Ingresa una cantidad válida (mayor a 0, máximo 3 decimales).');
       limpiarEdicionCantidad(linea.id);
       return;
     }
@@ -616,8 +617,9 @@ export function FiadoPage() {
                                 <Input
                                   aria-label={`Cantidad para ${linea.productoNombre}`}
                                   type="number"
-                                  min="1"
-                                  step="1"
+                                  min="0.001"
+                                  step="any"
+                                  inputMode="decimal"
                                   value={valorCantidadMostrado(linea)}
                                   onChange={(e) => handleCambiarCantidadInput(linea.id, e.target.value)}
                                   onBlur={() => handleConfirmarCantidad(linea)}

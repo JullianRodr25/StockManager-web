@@ -47,6 +47,7 @@ import { cn } from '@/lib/utils';
 import { AyudaDigitoVerificacion, CamposFiscalesDian } from '@/components/fiscal/CamposFiscalesDian';
 import { sugerirTipoPersona } from '@/utils/fiscal';
 import type { TipoPersona } from '@/utils/fiscal';
+import { esCantidadValida, formatoCantidad, subtotalLinea } from '@/utils/cantidades';
 
 const TAMANO_PAGINA_PRODUCTOS = 500;
 
@@ -454,9 +455,9 @@ export function Ventas() {
       carrito.map((linea) => {
         const producto = productosPorId.get(linea.productoId);
         const cantidad = Number(linea.cantidad);
-        const cantidadInvalida = !Number.isFinite(cantidad) || cantidad < 1;
+        const cantidadInvalida = !esCantidadValida(cantidad);
         const precioUnitario = linea.precioCotizado ?? producto?.precio ?? 0;
-        const subtotal = producto && !cantidadInvalida ? precioUnitario * cantidad : 0;
+        const subtotal = producto && !cantidadInvalida ? subtotalLinea(precioUnitario, cantidad) : 0;
         return { ...linea, producto, cantidadInvalida, subtotal, precioUnitario };
       }),
     [carrito, productosPorId]
@@ -511,7 +512,7 @@ export function Ventas() {
     const cantidadActual = existente ? Number(existente.cantidad) || 0 : 0;
 
     if (cantidadActual + 1 > producto.stockActual) {
-      toast.error(`Solo hay ${producto.stockActual} unidades disponibles de "${producto.nombre}"`);
+      toast.error(`Solo hay ${formatoCantidad(producto.stockActual)} unidades disponibles de "${producto.nombre}"`);
       return;
     }
 
@@ -524,7 +525,7 @@ export function Ventas() {
       if (existente) {
         return actual.map((linea) =>
           linea.productoId === producto.id
-            ? { ...linea, cantidad: String((Number(linea.cantidad) || 0) + 1) }
+            ? { ...linea, cantidad: String(Math.round(((Number(linea.cantidad) || 0) + 1) * 1000) / 1000) }
             : linea
         );
       }
@@ -538,7 +539,7 @@ export function Ventas() {
 
     if (linea && Number.isFinite(cantidadIngresada) && cantidadIngresada > linea.stockActual) {
       const producto = productosPorId.get(productoId);
-      toast.error(`Solo hay ${linea.stockActual} unidades disponibles de "${producto?.nombre ?? ''}"`);
+      toast.error(`Solo hay ${formatoCantidad(linea.stockActual)} unidades disponibles de "${producto?.nombre ?? ''}"`);
       setCarrito((actual) =>
         actual.map((l) => (l.productoId === productoId ? { ...l, cantidad: String(linea.stockActual) } : l))
       );
@@ -573,7 +574,7 @@ export function Ventas() {
         return;
       }
       const cantidad = Math.min(l.cantidad, producto.stockActual);
-      if (cantidad < l.cantidad) avisos.push(`${l.productoNombre}: solo hay ${producto.stockActual} de ${l.cantidad}`);
+      if (cantidad < l.cantidad) avisos.push(`${l.productoNombre}: solo hay ${formatoCantidad(producto.stockActual)} de ${formatoCantidad(l.cantidad)}`);
       lineas.push({
         productoId: producto.id,
         cantidad: String(cantidad),
@@ -920,9 +921,10 @@ export function Ventas() {
                             <Input
                               aria-label={`Cantidad para ${linea.producto?.nombre ?? 'el producto'}`}
                               type="number"
-                              min="1"
+                              min="0.001"
                               max={linea.stockActual}
-                              step="1"
+                              step="any"
+                              inputMode="decimal"
                               value={linea.cantidad}
                               onChange={(e) => actualizarCantidad(linea.productoId, e.target.value)}
                               className={cn(linea.cantidadInvalida && 'border-error-text focus-visible:ring-error-text')}

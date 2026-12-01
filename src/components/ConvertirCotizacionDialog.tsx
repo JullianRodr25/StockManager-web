@@ -11,6 +11,7 @@ import { evaluarPago, pagoInicial, SelectorMetodoPago } from '@/components/Selec
 import type { PagoVentaEstado } from '@/components/SelectorMetodoPago';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { formatoCantidad } from '@/utils/cantidades';
 
 interface ConvertirCotizacionDialogProps {
   /** Cotización a convertir; null mantiene el diálogo cerrado. */
@@ -91,7 +92,7 @@ export function ConvertirCotizacionDialog({ cotizacion, onCerrar, onConvertida }
                 <ul className="list-disc pl-4">
                   {sinStock.map((l) => (
                     <li key={l.productoId}>
-                      {l.productoNombre}: pides {l.cantidad}, hay {l.stockDisponible}
+                      {l.productoNombre}: pides {formatoCantidad(l.cantidad)}, hay {formatoCantidad(l.stockDisponible)}
                     </li>
                   ))}
                 </ul>

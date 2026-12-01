@@ -16,6 +16,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { hoyColombia, sumarDias } from '@/utils/fechas';
+import { redondearCantidad, subtotalLinea } from '@/utils/cantidades';
 
 /** Plazo que se sugiere al crear una cotización (días desde hoy); el usuario puede cambiarlo. */
 const PLAZO_PREDETERMINADO_DIAS = 8;
@@ -102,13 +103,13 @@ export function CotizacionDialog({ open, cotizacion, esAdmin, onOpenChange, onGu
     };
   }, [open, token]);
 
-  const total = useMemo(() => lineas.reduce((acc, l) => acc + l.cantidad * l.precioUnitario, 0), [lineas]);
+  const total = useMemo(() => lineas.reduce((acc, l) => acc + subtotalLinea(l.precioUnitario, l.cantidad), 0), [lineas]);
 
   function agregarProducto(producto: Producto) {
     setLineas((actuales) => {
       const existente = actuales.find((l) => l.productoId === producto.id);
       if (existente) {
-        return actuales.map((l) => (l.productoId === producto.id ? { ...l, cantidad: l.cantidad + 1 } : l));
+        return actuales.map((l) => (l.productoId === producto.id ? { ...l, cantidad: redondearCantidad(l.cantidad + 1) } : l));
       }
       return [
         ...actuales,
@@ -219,12 +220,14 @@ export function CotizacionDialog({ open, cotizacion, esAdmin, onOpenChange, onGu
                     </div>
                     <Input
                       type="number"
-                      min={1}
+                      min={0.001}
+                      step="any"
+                      inputMode="decimal"
                       aria-label={`Cantidad de ${l.nombre}`}
                       className="w-20"
                       value={l.cantidad}
                       disabled={guardando}
-                      onChange={(e) => cambiarLinea(l.productoId, { cantidad: Math.max(0, Math.floor(Number(e.target.value))) })}
+                      onChange={(e) => cambiarLinea(l.productoId, { cantidad: Math.max(0, redondearCantidad(Number(e.target.value))) })}
                     />
                     {esAdmin ? (
                       <Input
@@ -240,7 +243,7 @@ export function CotizacionDialog({ open, cotizacion, esAdmin, onOpenChange, onGu
                       <span className="w-28 text-right text-sm tabular-nums text-navy">{formatoMoneda.format(l.precioUnitario)}</span>
                     )}
                     <span className="w-28 text-right text-sm font-medium tabular-nums text-navy">
-                      {formatoMoneda.format(l.cantidad * l.precioUnitario)}
+                      {formatoMoneda.format(subtotalLinea(l.precioUnitario, l.cantidad))}
                     </span>
                     <Button
                       type="button"

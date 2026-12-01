@@ -9,6 +9,7 @@ import { descargarCsv } from '@/utils/csv';
 import { rangoMesActual } from '@/utils/fechas';
 import type { RangoFechas } from '@/utils/fechas';
 import { BotonExportar, CuerpoReporte, SelectorRango, TituloSeccion } from './comun';
+import { formatoCantidad } from '@/utils/cantidades';
 
 export function ReporteProductos() {
   const { token } = useAuth();
@@ -52,7 +53,7 @@ export function ReporteProductos() {
                   <TableRow key={p.productoId}>
                     <TableCell className="font-medium">{p.nombre}</TableCell>
                     <TableCell className="text-text-muted">{p.categoria}</TableCell>
-                    <TableCell className="text-right tabular-nums">{p.unidades}</TableCell>
+                    <TableCell className="text-right tabular-nums">{formatoCantidad(p.unidades)}</TableCell>
                     <TableCell className="text-right tabular-nums">{formatoMoneda.format(p.ingresos)}</TableCell>
                     <TableCell
                       className={`text-right font-medium tabular-nums ${p.utilidadEstimada < 0 ? 'text-error-text' : ''}`}
